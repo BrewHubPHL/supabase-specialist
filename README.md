@@ -84,7 +84,6 @@ For a private product overlay, copy `brew-hub-overrides/` into an internal repo 
 | [nextjs-specialist](https://github.com/brewhubphl/nextjs-specialist) | App Router, Server Actions |
 | [cloudflare-specialist](https://github.com/brewhubphl/cloudflare-specialist) | Workers, pooling at the edge |
 | [python-ai-agents-specialist](https://github.com/brewhubphl/python-ai-agents-specialist) | ADK tools → same RPC contracts |
-| [security-specialist](https://github.com/brewhubphl/security-specialist) | BOLA, JWT, OWASP API |
 
 ## Development
 

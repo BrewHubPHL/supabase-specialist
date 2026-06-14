@@ -121,7 +121,6 @@ Pause and escalate if a feature proposal:
 | Worker singleton + pooler URI | `cloudflare-specialist` |
 | ADK tool parity with TS RPCs | `python-ai-agents-specialist` |
 | Self-hosted Supabase backups | `coolify-hetzner-specialist` |
-| BOLA test on new endpoints | `security-specialist` |
 
 ## Optional overrides
 

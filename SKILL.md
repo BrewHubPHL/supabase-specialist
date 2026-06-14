@@ -192,7 +192,6 @@ Optional product-specific overrides: `brew-hub-overrides/` (keep redacted in pub
 | `nextjs-specialist` | Server Actions and Route Handlers call Supabase server clients; never embed service role in client components |
 | `cloudflare-specialist` | Workers use transaction-pooled connections; short-lived handlers + singleton client pattern |
 | `python-ai-agents-specialist` | ADK tools use same RPC contracts; `customer_id` resolved server-side before tool execution |
-| `security-specialist` | RLS + JWT verification + OWASP API1 (BOLA) tests on every new table |
 | `capacitor-mobile-specialist` | Mobile uses anon + user session only; push tokens stored with RLS-scoped policies |
 | `coolify-hetzner-specialist` | Self-hosted Supabase: backups, tunnel exposure, pooler sidecar configuration |
 
