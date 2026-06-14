@@ -16,7 +16,7 @@ Grégoire Hubert (POMM, PHP) separates layers: **PHP for control flow**, **SQL f
 3. Use jsonb for **application-shaped optional structures** — not as a substitute for entities users query/filter on every request.
 4. Avoid Active Record pattern for Postgres-heavy apps — fat entities that hide SQL lead to N+1 and wrong abstractions.
 5. Custom query methods per use case + shared projection — mirrors Supabase RPC per workflow + typed selects.
-6. Reluctance toward stored procedures for business workflow — prefer SQL functions/RPC for data, app for orchestration (aligns with BrewHub RPC pattern).
+6. Reluctance toward stored procedures for business workflow — prefer SQL functions/RPC for data, app for orchestration (aligns with the RPC-for-data pattern).
 
 ## Quotes / anchors
 

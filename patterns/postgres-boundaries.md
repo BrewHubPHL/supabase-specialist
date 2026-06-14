@@ -3,7 +3,7 @@
 **Impact:** MEDIUM  
 **Tags:** nosql, jsonb, durability, scale-out, sovereignty
 
-Postgres is the **default authority** for BrewHub — RLS, migrations in git, self-host parity. TAOP Ch 32 maps where relaxations and external systems still have a place.
+Postgres is the **default authority** — RLS, migrations in git, self-host parity. TAOP Ch 32 maps where relaxations and external systems still have a place.
 
 ## Postgres-first (default)
 

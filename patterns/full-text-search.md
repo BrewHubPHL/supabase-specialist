@@ -14,7 +14,7 @@ Use when building catalog search, autocomplete, or typo-tolerant lookups in Next
 create extension if not exists pg_trgm with schema extensions;
 ```
 
-Managed Supabase: enable via migration or Dashboard → Database → Extensions — **prefer migration** for git reproducibility (BrewHub sovereignty).
+Managed Supabase: enable via migration or Dashboard → Database → Extensions — **prefer migration** for git reproducibility (sovereignty).
 
 Verify:
 
