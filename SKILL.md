@@ -43,11 +43,20 @@ Supabase is Postgres with batteries: Auth, RLS, Realtime, Storage, and edge-frie
 |------|------|
 | Quick routing / priorities | This file → [AGENTS.md](AGENTS.md) |
 | RLS, auth clients, RPCs | `patterns/rls-policies.md`, `patterns/dual-client-auth.md`, `patterns/rpc-atomic-operations.md` |
+| Joins / relation modeling | `patterns/joins-relations.md` |
+| Type picks / hybrid jsonb | `patterns/data-types.md` |
+| Postgres vs external stores | `patterns/postgres-boundaries.md` |
 | Performance & pooling | `patterns/connection-pooling.md`, `patterns/query-optimization.md` |
-| Schema lifecycle | `patterns/migrations.md` |
+| Search / fuzzy match | `patterns/full-text-search.md` |
+| Pagination / infinite scroll | `patterns/pagination.md` |
+| Analytics / ranking SQL | `patterns/window-functions.md` |
+| Reporting caches / MVs / HLL | `patterns/denormalization-caching.md` |
+| Geo / nearest lookup | `patterns/geospatial-types.md` |
+| Schema lifecycle / row audit | `patterns/migrations.md` |
+| Batch CSV / catalog sync | `patterns/batch-ingestion.md` |
 | What never to do | [anti-patterns.md](anti-patterns.md) |
 | Abstract product integration | [examples/brew-hub-integration.md](examples/brew-hub-integration.md) |
-| Book chapter drops | `references/book-summaries/` (one file per source) |
+| Book chapter drops | `references/book-summaries/` (one file per source; start with [taop-vol1-index.md](references/book-summaries/taop-vol1-index.md)) |
 | Official links | [references/official-docs-links.md](references/official-docs-links.md) |
 
 ---
@@ -94,6 +103,12 @@ Ship schema changes as versioned SQL migrations. Never rely on dashboard edits i
 - Use `SECURITY DEFINER` helper functions (`is_staff()`, `is_manager()`) for repeated policy logic — but audit them carefully.
 - Index every column referenced in `USING` / `WITH CHECK` clauses.
 - Prefer `uuid` PKs with `gen_random_uuid()`; expose human-readable codes (`order_number`) for lookups — never `ilike` on UUID columns.
+- Use **`jsonb`** (not `json`) for flexible fields; hybrid schema = typed columns + `metadata jsonb`; promote hot jsonb keys via migration when queried on every path.
+
+### Triggers & side effects
+
+- Avoid synchronous counter/cache triggers on hot write paths — use RPCs, event logs, or NOTIFY + worker (TAOP Ch 38).
+- Any trigger function: `SET search_path = public`; ship in versioned migrations, not dashboard-only.
 
 ### supabase-js
 
@@ -104,6 +119,7 @@ Ship schema changes as versioned SQL migrations. Never rely on dashboard edits i
 ### Auth
 
 - Resolve identity **server-side** from JWT/session; never trust `customer_id` from request bodies or LLM tool args.
+- **Data model first** — Postgres is the golden record; model for the domain, not today's screen (TAOP Ch 41).
 - Set JWT claims via hooks only when downstream RLS depends on them; document the claim contract in the migration.
 
 ### Observability
@@ -123,6 +139,14 @@ Ship schema changes as versioned SQL migrations. Never rely on dashboard edits i
 | Migration works locally, fails prod | Policy order / role mismatch | Test as `authenticated` + `anon` |
 | "Row not found" errors in polling | `.single()` on empty result | `.maybeSingle()` |
 | Full table scan on "search" | `ilike '%…%'` on UUID or unindexed text | Dedicated search column + index |
+| Write stalls under burst traffic | Counter trigger on shared row | Event log + aggregate; see `rpc-atomic-operations.md` |
+| jsonb filter slow at scale | No GIN/expression index on path | `jsonb_path_ops` or promote key to column |
+| Search UI lag / seq scans | `ilike '%…%'` without pg_trgm index | `patterns/full-text-search.md` + search RPC |
+| Slow page 50+ lists | `.range()` / OFFSET | `patterns/pagination.md` keyset RPC |
+| Stale dashboard aggregates | MV with no refresh policy | `patterns/denormalization-caching.md` |
+| Rank / running totals in app loops | N+1 or self-joins | `patterns/window-functions.md` RPC |
+| Upsert assumed without guard | Blind UPDATE | `RETURNING` + status/version check in RPC |
+| Money rounding bugs | `float` columns | `patterns/data-types.md` — cents/`numeric` |
 
 Full catalog: [anti-patterns.md](anti-patterns.md).
 
@@ -146,6 +170,7 @@ Stop and escalate when a proposed change:
 - Moves authorization solely to the frontend or LLM tool layer
 - Introduces service-role reads in user-facing code paths
 - Stores secrets in migration files or seed data
+- Enables Postgres extensions only via dashboard (no migration) — breaks sovereign/self-host parity
 
 ### Vertical integration touchpoints
 

@@ -22,3 +22,5 @@ brew-hub-overrides/*.local.md
 # Logs
 *.log
 npm-debug.log*
+
+*.pdf

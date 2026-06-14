@@ -42,6 +42,7 @@ added: 2026-06-14
 
 | Book / resource | Suggested files |
 |-----------------|-----------------|
+| *The Art of PostgreSQL*, Vol. 1 (Fontaine) | [taop-vol1-index.md](taop-vol1-index.md) — PDF gitignored at repo root; [buy the book](https://sales.theartofpostgresql.com/the-art-of-postgresql-book/) |
 | *Designing Data-Intensive Applications* | `ddia-ch2-data-models.md`, `ddia-ch7-transactions.md` |
 | *PostgreSQL 14/15 Administration* | `pg-admin-indexing.md`, `pg-admin-vacuum.md` |
 | Supabase official guides | Link in `official-docs-links.md`; summarize only non-obvious ops lore |

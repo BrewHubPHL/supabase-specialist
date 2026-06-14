@@ -84,6 +84,31 @@ export async function createSupabaseServerClient() {
 
 Use cookie-bound server client for user-scoped reads/writes that RLS should govern. Reach for service role only in dedicated server modules (webhooks, cron, privileged admin RPCs).
 
+## Parameterized queries (TAOP Ch 1.5–1.6)
+
+SQL injection happens when user input is parsed as SQL text. The extended query protocol sends parameters separately — injection becomes impossible when binding is used correctly.
+
+| Path | Safe? | Notes |
+|------|-------|-------|
+| supabase-js `.eq()`, `.insert()`, `.rpc()` | Yes | PostgREST binds values |
+| Static SQL in migrations | Yes | No user input |
+| RPC with `$1`, `$2` params | Yes | Prefer `language sql` with params |
+| String concat in Edge Function SQL | **No** | `'... where id = ' + userId` |
+| `format()` / dynamic SQL in PL/pgSQL | **Risky** | Only with validated identifiers |
+
+```typescript
+// WRONG — never in app or Edge code
+await sql`select * from orders where id = '${userId}'`;
+
+// RIGHT — supabase-js
+await supabase.from('orders').select().eq('id', orderId);
+
+// RIGHT — RPC with bound params
+await supabase.rpc('get_order', { p_order_id: orderId });
+```
+
+`SECURITY DEFINER` elevates privilege — it does **not** replace parameter binding.
+
 ## JWT custom claims
 
 If RLS depends on `app_metadata.role`, document the Auth hook contract in the migration README. Changing claims requires coordinated deploy of hook + policies.
@@ -91,4 +116,5 @@ If RLS depends on `app_metadata.role`, document the Auth hook contract in the mi
 ## References
 
 - [rls-policies.md](rls-policies.md)
+- [TAOP Ch 1.5–1.6](../references/book-summaries/taop-vol1-ch01-sql-injection-prepared.md)
 - [examples/brew-hub-integration.md](../examples/brew-hub-integration.md)

@@ -33,6 +33,13 @@ Curated entry points — prefer these over hallucinated URLs.
 | Specification | https://agentskills.io/specification |
 | Example skills | https://github.com/anthropics/skills |
 
+## Books
+
+| Topic | URL |
+|-------|-----|
+| *The Art of PostgreSQL* (Fontaine) — purchase | https://sales.theartofpostgresql.com/the-art-of-postgresql-book/ |
+| TAOP chapter summaries (this repo) | [book-summaries/taop-vol1-index.md](book-summaries/taop-vol1-index.md) |
+
 ## Security references
 
 | Topic | URL |

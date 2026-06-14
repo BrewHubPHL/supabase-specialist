@@ -56,6 +56,8 @@ The agent should read `SKILL.md` first, then pull only the relevant `patterns/*.
 
 ## Extending with books (book-to-skill)
 
+This repo includes [50 chapter summaries](references/book-summaries/taop-vol1-index.md) from [*The Art of PostgreSQL*](https://sales.theartofpostgresql.com/the-art-of-postgresql-book/). To extend:
+
 1. Add a chapter summary under `references/book-summaries/<book>-ch<N>.md` using the template in that folder.
 2. Promote durable rules into `patterns/` when they become standards.
 3. Add recurring mistakes to `anti-patterns.md`.

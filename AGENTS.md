@@ -29,8 +29,16 @@ supabase-specialist/
 | 1 — CRITICAL | Security & RLS | `patterns/rls-policies.md`, `patterns/dual-client-auth.md` |
 | 2 — CRITICAL | Connections | `patterns/connection-pooling.md` |
 | 3 — HIGH | Atomicity | `patterns/rpc-atomic-operations.md` |
-| 4 — HIGH | Schema lifecycle | `patterns/migrations.md` |
-| 5 — MEDIUM | Query perf | `patterns/query-optimization.md` |
+| 4 — HIGH | Schema lifecycle | `patterns/migrations.md`, `patterns/data-types.md` |
+| 5 — HIGH | Batch ingest / catalog sync | `patterns/batch-ingestion.md` |
+| 5 — MEDIUM | Postgres boundaries | `patterns/postgres-boundaries.md` |
+| 5 — MEDIUM | Joins | `patterns/joins-relations.md` |
+| 6 — MEDIUM | Query perf | `patterns/query-optimization.md` |
+| 6 — MEDIUM | Fuzzy / catalog search | `patterns/full-text-search.md` |
+| 7 — MEDIUM | Pagination | `patterns/pagination.md` |
+| 8 — MEDIUM | Window analytics | `patterns/window-functions.md` |
+| 9 — MEDIUM | Denormalization / MV / HLL cache | `patterns/denormalization-caching.md` |
+| 10 — LOW | Geo (point/GiST) | `patterns/geospatial-types.md` |
 
 ## When to apply
 
