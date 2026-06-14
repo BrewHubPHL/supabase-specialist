@@ -98,7 +98,7 @@ Sequence gaps after `ROLLBACK` are normal — sequences are non-transactional.
 | Index size | 16 bytes | 8 bytes |
 | Human readable | No | Sequential leaks volume |
 
-BrewHub default: `uuid` PK + separate `text` business key.
+Recommended default: `uuid` PK + separate `text` business key.
 
 ## Arrays & tags (TAOP Ch 23)
 

@@ -14,4 +14,4 @@
 | **SKIP LOCKED** | `FOR UPDATE SKIP LOCKED` — queue workers don't block each other |
 | **Keyset pagination** | Cursor-based paging using indexed column — avoids large offsets |
 | **BOLA** | Broken Object Level Authorization — accessing another user's objects by ID tampering |
-| **SSOT** | Single Source of Truth — for BrewHub-style stacks, Postgres owns business state |
+| **SSOT** | Single Source of Truth — in this stack philosophy, Postgres owns business state |

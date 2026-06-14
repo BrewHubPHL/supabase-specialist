@@ -47,3 +47,9 @@ supabase-specialist/
 - Slow query investigation or connection exhaustion
 - Webhook / payment idempotency design
 - Book chapter ingestion into `references/book-summaries/`
+
+## Operating principles
+
+The fleet-wide philosophy (zero-trust the client, fail closed, idempotency on the money
+path, etc.) lives in [PRINCIPLES.md](PRINCIPLES.md). Apply it on top of the domain
+patterns in this repo.

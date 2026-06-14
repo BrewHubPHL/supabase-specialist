@@ -8,7 +8,7 @@
 1. **Git is the schema source of truth** — not the Supabase dashboard.
 2. **Migrations are forward-only** in production; write compensating migrations instead of editing history.
 3. **RLS ships with the table** — never add a user-facing table in one PR and policies in a follow-up.
-4. **Extensions ship in SQL** — `CREATE EXTENSION` in migrations, not dashboard-only toggles (TAOP Ch 42; BrewHub sovereignty).
+4. **Extensions ship in SQL** — `CREATE EXTENSION` in migrations, not dashboard-only toggles (TAOP Ch 42; for git-reproducible sovereignty).
 
 ## File naming
 
