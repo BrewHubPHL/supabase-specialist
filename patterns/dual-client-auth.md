@@ -7,6 +7,16 @@
 
 User-facing tables have strict RLS. Server routes must sometimes **write** data the end user cannot insert directly (guest checkout, system alerts, webhook side effects). Reads must still enforce RLS so backends and LLMs cannot leak cross-tenant data.
 
+## Publishable and secret API keys vs legacy anon/service_role
+
+Supabase now issues **publishable** (`sb_publishable_…`) and **secret** (`sb_secret_…`) API keys. They replace the legacy JWT-based `anon` and `service_role` keys and map to the same roles: publishable → `anon`, secret → `service_role` (bypasses RLS). Supabase says the legacy keys keep working until the end of 2026, and both sets work side by side during a migration.
+
+- The new keys are **not JWTs**. Send them only in the `apikey` header. Never pass one as `Authorization: Bearer …`, decode it, or verify it as a JWT. Edge Functions, for example, reject such a request with `Invalid JWT`. Supabase's migration guide shows `createClient(url, 'sb_…')` working; still confirm your client version sends the key correctly before switching.
+- Code that forwards the `service_role` key as a bearer token (`pg_net` calls, Database Webhooks, Edge Functions with `verify_jwt`) must change before moving to a secret key.
+- A user's session token is still a JWT. Forwarding the **user's** access token as `Bearer` is unchanged.
+
+The env var names below are the legacy names many codebases still use. They may hold a publishable/secret value; the code does not change.
+
 ## Pattern: anon read + controlled writer
 
 ```typescript
@@ -16,7 +26,7 @@ import { createClient } from '@supabase/supabase-js';
 export function createBrowserClient(accessToken?: string) {
   return createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, // legacy name; may hold a publishable (sb_publishable_…) key
     accessToken ? { global: { headers: { Authorization: `Bearer ${accessToken}` } } } : undefined
   );
 }
@@ -25,7 +35,7 @@ export function createBrowserClient(accessToken?: string) {
 export function createServiceClient() {
   return createClient(
     process.env.SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!, // legacy name; may hold a secret (sb_secret_…) key
     { auth: { persistSession: false, autoRefreshToken: false } }
   );
 }
@@ -67,7 +77,7 @@ export async function createSupabaseServerClient() {
   const cookieStore = await cookies();
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, // legacy name; may hold a publishable key
     {
       cookies: {
         getAll: () => cookieStore.getAll(),

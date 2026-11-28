@@ -13,7 +13,8 @@ begin;
 create temp table batch (like public.artists including all) on commit drop;
 
 -- Local: \copy batch from 'artists.csv' csv header
--- Supabase Edge/cron: COPY from storage via service role or pg_read_file pattern
+-- Supabase: client-side COPY ... FROM STDIN through a pg driver (or psql \copy) from a job/worker;
+-- server-side COPY FROM 'file' / pg_read_file need superuser and are not available on managed Supabase
 
 with upd as (
   update public.artists a
@@ -59,15 +60,15 @@ Two concurrent batch jobs can both try to insert the same new PK:
 | Fix | When |
 |-----|------|
 | `INSERT … ON CONFLICT DO NOTHING` | Idempotent cron overlap OK |
-| `pg_advisory_lock(hashtext('batch:artists'))` | One worker at a time |
+| `pg_advisory_xact_lock(hashtext('batch:artists'))` inside the batch RPC | One worker at a time |
 | `LOCK TABLE artists IN SHARE ROW EXCLUSIVE MODE` | Heavy batch window |
 
-Prefer advisory lock RPC wrapper for Supabase cron/Edge jobs.
+For Supabase cron/Edge jobs, take `pg_advisory_xact_lock` (or `pg_try_advisory_xact_lock` to skip an overlapping run) inside the one RPC that runs the batch. Never take a session lock in one `rpc()` call and release it in another ([rpc-atomic-operations.md](rpc-atomic-operations.md)).
 
 ## Supabase / serverless
 
 - **pg_cron** or scheduled Edge Function calls one RPC: `refresh_artists_batch()`.
-- Large files: upload to Storage → `COPY` via service role postgres connection, not row-by-row supabase-js.
+- Large files: stream them with `COPY … FROM STDIN` (pg driver COPY API or `psql \copy`) from a worker/job holding a direct or session-pooler connection, not row-by-row supabase-js. Storage objects are not files the database server can read, and server-side `COPY FROM 'file'` / `pg_read_file` need superuser (or `pg_read_server_files`), which managed Supabase's `postgres` role does not have. Alternative: an Edge Function reads the file from Storage and feeds a staging RPC in batches.
 - Don't hold advisory locks across HTTP calls — entire batch in one DB transaction/RPC.
 
 ## GeoLite / zip archive via pgloader (TAOP Ch 49)
@@ -110,7 +111,7 @@ pgloader reads SQLite catalog, migrates rows via COPY (~9M rows in minutes). Aft
 
 ## JSON zip → COPY from app (TAOP Ch 44)
 
-Parse JSON inside zip in application memory; stream rows via driver COPY API — no temp files on client. Same pattern for OSM XML SAX → COPY (Ch 47). Supabase: run from Edge/cron with service-role postgres connection or `COPY FROM STDIN` in RPC.
+Parse JSON inside zip in application memory; stream rows via driver COPY API — no temp files on client. Same pattern for OSM XML SAX → COPY (Ch 47). Supabase: run from a worker/job with a direct or session-pooler Postgres connection using `COPY FROM STDIN` (an RPC cannot receive a COPY stream; send batched rows to a staging RPC instead).
 
 ## vs `ON CONFLICT DO UPDATE`
 
