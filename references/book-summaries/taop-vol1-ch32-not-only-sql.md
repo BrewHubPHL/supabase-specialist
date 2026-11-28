@@ -7,7 +7,7 @@ added: 2026-06-14
 
 ## Summary
 
-NoSQL systems relax ACID (transactions, joins, constraints, durability) to scale distributed write/read. Postgres can emulate schemaless workloads via `jsonb` + GIN (`@>`) but **schema lives in application code** — zero normal forms, zero long-term data quality unless you add constraints later. Use jsonb document tables only when quality requirements are truly minimal (imports, card catalogs). Durability is tunable per role/session via `synchronous_commit` (trade crash safety for write throughput). Native Postgres scale-out requires extensions/forks (Citus, BDR) or logical replication + app-aware routing — not transparent sharding. BrewHub default: Postgres remains authoritative; external stores are edge/cache/analytics exceptions.
+NoSQL systems relax ACID (transactions, joins, constraints, durability) to scale distributed write/read. Postgres can emulate schemaless workloads via `jsonb` + GIN (`@>`) but **schema lives in application code** — zero normal forms, zero long-term data quality unless you add constraints later. Use jsonb document tables only when quality requirements are truly minimal (imports, card catalogs). Durability is tunable per role/session via `synchronous_commit` (trade crash safety for write throughput). Native Postgres scale-out requires extensions/forks (Citus, BDR) or logical replication + app-aware routing — not transparent sharding. Default stance: Postgres remains authoritative; external stores are edge/cache/analytics exceptions.
 
 ## Actionable rules
 

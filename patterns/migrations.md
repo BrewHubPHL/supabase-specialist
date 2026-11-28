@@ -9,6 +9,7 @@
 2. **Migrations are forward-only** in production; write compensating migrations instead of editing history.
 3. **RLS ships with the table** — never add a user-facing table in one PR and policies in a follow-up.
 4. **Extensions ship in SQL** — `CREATE EXTENSION` in migrations, not dashboard-only toggles (TAOP Ch 42; for git-reproducible sovereignty).
+5. **Grants ship with the table** — every `CREATE TABLE` (and every new function) carries explicit `GRANT`s in the same migration. Do not rely on auto-grants (see the template below).
 
 ## File naming
 
@@ -92,14 +93,26 @@ create table public.orders (
 create index orders_user_id_idx on public.orders (user_id);
 create index orders_status_created_idx on public.orders (status, created_at desc);
 
+-- Grants = which roles reach the table over the Data API. RLS = which rows.
+grant select, insert, update, delete on public.orders to service_role;  -- always: server handlers
+grant select on public.orders to authenticated;                          -- only what the app needs
+-- grant select on public.orders to anon;                                -- only if intended
+-- identity/serial PK? also: grant usage, select on sequence public.<table>_id_seq to service_role;
+
 alter table public.orders enable row level security;
 
 create policy "Users read own orders"
   on public.orders for select to authenticated
-  using (user_id = auth.uid());
+  using (user_id = (select auth.uid()));
 
 -- policies for insert/update as needed
 ```
+
+**Why the GRANTs:** Supabase has stopped auto-granting `SELECT/INSERT/UPDATE/DELETE` on new `public` tables (and `USAGE/SELECT` on new sequences) to `anon`, `authenticated` and `service_role`. It was the default for new projects from 2026-05-30 and was applied to existing projects on 2026-10-30 ([discussion #45329](https://github.com/orgs/supabase/discussions/45329); Supabase "Securing your API" guide). A table without grants answers `42501` to PostgREST for **every** role. `service_role` bypasses RLS, not grants, so server handlers break too, not just the browser. Existing tables keep the grants they already had.
+
+- Self-hosted stacks and older Postgres images may still auto-grant. Do not rely on either behaviour: write the grants explicitly so the same migration behaves the same on cloud and self-hosted.
+- Function `EXECUTE` defaults are a separate problem. Lock down every `SECURITY DEFINER` function per [rpc-atomic-operations.md](rpc-atomic-operations.md#rpc-permissions).
+- Wrap `auth.uid()` as `(select auth.uid())` in policies ([rls-policies.md](rls-policies.md)).
 
 ## Extension pinning (TAOP Ch 42)
 
@@ -183,7 +196,7 @@ set metadata = metadata - 'org_id'
 where metadata ? 'org_id';
 ```
 
-Add RLS policies and indexes on the new column in the same migration.
+Add RLS policies and indexes on the new column in the same migration. (Grants are per table, so a new column on an existing table inherits them. Column-level grants are the exception.)
 
 ## Timestamps & ranges (TAOP Ch 22)
 
@@ -227,6 +240,8 @@ Use `'[)'` bounds (inclusive start, exclusive end) for half-open intervals. Disp
 | `create index concurrently` | — | Use `concurrent` on large prod tables |
 | `drop column` | App breakage | Two-phase: stop writing, deploy, then drop |
 | Policy change | Access regression | Test as `authenticated` + `anon` in CI |
+| `create table` without `GRANT` | `42501` for every role, `service_role` included | Explicit grants in the same migration; CI check for them |
+| `drop function` + `create function` | Default `EXECUTE` grants come back | Repeat the REVOKE/GRANT pair in the same migration |
 | `alter column ... type jsonb` | Rewrite + lock | Batch during maintenance window; validate `@>` queries after |
 | `drop extension` | Breaks dependent objects | Audit `\dx+`; drop dependents first |
 
@@ -247,9 +262,9 @@ Set `application_name` on server clients so slow queries map to modules in `pg_s
 ```typescript
 createClient(url, key, {
   db: { schema: 'public' },
-  global: { headers: { 'X-Client-Info': 'brewhub-orders-api' } },
+  global: { headers: { 'X-Client-Info': 'orders-api' } },
 });
-// Or Postgres connection string: ?application_name=brewhub_orders_api
+// Or Postgres connection string: ?application_name=orders_api
 ```
 
 **CI testing options**
@@ -327,6 +342,8 @@ supabase test db             # run pgTAP / SQL tests if configured
 
 - `supabase db lint` where available
 - Parse migration SQL for `disable row level security`
+- Fail CI when a `CREATE TABLE` has no matching `GRANT … TO service_role` (plus a sequence grant for identity/serial columns)
+- Fail CI when a `SECURITY DEFINER` function has no `REVOKE … FROM public, anon, authenticated`
 - Require comment header on destructive DDL
 - Fail CI if migration uses `create extension` not present in `pg_available_extensions` on test image
 
@@ -338,6 +355,8 @@ Migrations must apply identically on:
 - Self-hosted stack (Coolify)
 
 Extension parity is part of the contract — document required contrib packages in migration headers. Dashboard-only extension enable is a **kill switch violation** (not reproducible from git).
+
+Grant parity is part of it too. Cloud Supabase no longer auto-grants new tables; a self-hosted stack may still do so, depending on its image and default privileges. Explicit `GRANT`s in every migration make both behave the same. Test a new table as `anon`, `authenticated` and `service_role` on each target.
 
 ## References
 

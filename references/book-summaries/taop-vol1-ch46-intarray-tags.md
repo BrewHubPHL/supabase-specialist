@@ -37,4 +37,4 @@ Multi-tag AND queries on junction tables get awkward; the **`intarray`** extensi
 
 - Related pattern: [patterns/full-text-search.md](../../patterns/full-text-search.md)
 - Related pattern: [patterns/denormalization-caching.md](../../patterns/denormalization-caching.md) — MV cache
-- [TAOP Ch 23 arrays](../references/book-summaries/taop-vol1-ch23-arrays-composite-enum.md)
+- [TAOP Ch 23 arrays](taop-vol1-ch23-arrays-composite-enum.md)

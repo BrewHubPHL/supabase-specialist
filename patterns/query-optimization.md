@@ -7,7 +7,7 @@
 
 **Mindset (TAOP Ch 19 — Markus Winand):** SQL is declarative — describe the result set clearly first; don't guess join algorithms imperatively. Tune after `EXPLAIN (ANALYZE, BUFFERS)`.
 
-1. Enable `pg_stat_statements` (Supabase: often pre-enabled on paid tiers; self-host: add extension).
+1. Enable `pg_stat_statements` (Supabase: enabled by default on projects per its "Inspect the database" guide — if missing, `create extension pg_stat_statements with schema extensions`; self-host: add it to `shared_preload_libraries` and run `CREATE EXTENSION`).
 2. Find top offenders by `total_exec_time` or `mean_exec_time`.
 3. Run `EXPLAIN (ANALYZE, BUFFERS)` on the exact query shape (including RLS predicates).
 4. Fix: index → rewrite → cache → partition (in that order).
@@ -62,7 +62,7 @@ create index orders_user_status_covering_idx
 
 ## RLS + planner
 
-Policies add implicit `WHERE` clauses. If `EXPLAIN` shows seq scan on a large table, index the column used in `auth.uid() = user_id` comparisons.
+Policies add implicit `WHERE` clauses. If `EXPLAIN` shows seq scan on a large table, index the column used in `user_id = (select auth.uid())` comparisons. Write the call wrapped in `(select …)` so it runs once per statement (an InitPlan) instead of once per row; Supabase's performance advisor flags the bare form (`auth_rls_initplan`). See [rls-policies.md](rls-policies.md).
 
 ## Pagination
 

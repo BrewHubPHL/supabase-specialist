@@ -70,7 +70,7 @@ Two cron workers running MoMA-style insert legs → duplicate key races.
 
 Flat tables with user attrs duplicated on every message row — bio updates touch all history; concurrent write hotspots.
 
-**Fix:** Normalize users/events/junctions; [taop-vol1-ch34-normalization-refactor.md](../references/book-summaries/taop-vol1-ch34-normalization-refactor.md).
+**Fix:** Normalize users/events/junctions; [taop-vol1-ch34-normalization-refactor.md](references/book-summaries/taop-vol1-ch34-normalization-refactor.md).
 
 ### ❌ Production API on schemaless jsonb-only table (TAOP Ch 32)
 
@@ -113,7 +113,22 @@ create function is_admin() returns boolean
   language sql security definer
   set search_path = public
   as $$ ... $$;
+
+revoke all on function is_admin() from public, anon, authenticated;
+grant execute on function is_admin() to authenticated;  -- the role whose policies call it
 ```
+
+### ❌ Anon-callable `SECURITY DEFINER` RPC
+
+```sql
+-- WRONG — no REVOKE: on Supabase anon can call this at POST /rest/v1/rpc/grant_points
+create function public.grant_points(p_customer uuid, p_points int) returns void
+  language sql security definer set search_path = public
+  as $$ update loyalty set points = points + p_points where customer_id = p_customer; $$;
+```
+
+**Why:** A definer runs as its owner and bypasses RLS. Postgres grants `EXECUTE` on new functions to `PUBLIC`, and Supabase also grants it to `anon` / `authenticated` by name, so every new function in an exposed schema is a public endpoint until revoked. `revoke … from public` alone leaves the named grants. `revoke … from anon` alone leaves the `PUBLIC` path. `DROP` + `CREATE` brings the defaults back. The Supabase advisor flags it (lints 0028 / 0029).
+**Fix:** In the same migration, `revoke all on function … from public, anon, authenticated;` then `grant execute … to <intended role>` (often `service_role` only), after every definition. Or make it `SECURITY INVOKER`, or move it out of the exposed schema. [patterns/rpc-atomic-operations.md](patterns/rpc-atomic-operations.md#rpc-permissions)
 
 ---
 
@@ -277,19 +292,24 @@ Assuming `UPDATE` succeeded when zero rows matched stale PK/status.
 
 **Fix:** `RETURNING` + verify count; optimistic `WHERE status = expected` ([patterns/rpc-atomic-operations.md](patterns/rpc-atomic-operations.md)).
 
-### ❌ Advisory lock without `finally` release
+### ❌ Session advisory lock held across PostgREST calls
 
 ```typescript
-await supabase.rpc('pg_advisory_lock', { key });
-await processPayment(); // throws → lock stranded
-await supabase.rpc('pg_advisory_unlock', { key });
+// WRONG — even with try/finally
+const { data: got } = await supabase.rpc('try_order_lock', { p_order_id: id }); // pg_try_advisory_lock inside
+try {
+  await processPayment();
+} finally {
+  await supabase.rpc('pg_advisory_unlock', { key }); // not an exposed function; never resolves
+}
 ```
 
-**Fix:** `try/finally` or `pg_advisory_xact_lock` inside a transaction.
+**Why:** Each `rpc()` is its own transaction on a pooled backend. The session lock stays on whichever backend took it after the request ends. Session locks are re-entrant, so a later request on that backend acquires it again and the dedup fails. `pg_advisory_unlock` is in `pg_catalog`, which PostgREST does not expose. `finally` does not save this pattern.
+**Fix:** An atomic claim (`INSERT … ON CONFLICT DO NOTHING RETURNING`, or `UPDATE … WHERE status = 'pending' RETURNING`), or `pg_advisory_xact_lock` taken **inside the one RPC** that does the work. [patterns/rpc-atomic-operations.md](patterns/rpc-atomic-operations.md#webhook--payment-idempotency--no-session-locks-across-postgrest)
 
 ### ❌ Idempotency only in application memory
 
-In-memory dedup dies on cold starts and multi-instance deploys. Use unique constraints + advisory locks + idempotency keys table.
+In-memory dedup dies on cold starts and multi-instance deploys. Use unique constraints, an idempotency-keys / processed-events table with an atomic claim, and transaction-scoped advisory locks inside a single RPC.
 
 ---
 
@@ -297,12 +317,14 @@ In-memory dedup dies on cold starts and multi-instance deploys. Use unique const
 
 ### ❌ New Supabase client per request in Workers/Lambda
 
-Each instance may open a direct Postgres connection → exhaustion at scale.  
+supabase-js talks HTTP to PostgREST and opens no Postgres connection, so a per-request `createClient()` is not a `max_connections` problem. It wastes CPU and memory on every request and scatters auth/config options. Use a module-level singleton factory.
+Raw drivers (`pg`, `postgres`) are different: a new connection per request **does** exhaust Postgres. Point them at the pooler URI.
 **Fix:** [patterns/connection-pooling.md](patterns/connection-pooling.md)
 
-### ❌ Session pooler mode with prepared statements
+### ❌ Prepared statements through a transaction-mode pooler
 
-PgBouncer session mode + unnamed prepared statements = subtle failures. Use transaction mode or disable prepared statements per platform docs.
+Transaction-mode pooling (Supavisor or PgBouncer on port 6543) hands each transaction to whatever backend is free, so a statement prepared on one backend is missing on the next and you get subtle failures. Supabase's docs say transaction mode does not support prepared statements.
+**Fix:** Turn off prepared statements in the driver (for example `prepare: false` in `postgres.js`), or use session mode (5432 on the shared pooler) or a direct connection for clients that need them.
 
 ### ❌ Long transactions holding connections
 
@@ -324,7 +346,12 @@ Enabling `pg_trgm`, `postgis`, etc. only in Supabase Dashboard — Coolify/Hetzn
 
 ### ❌ Missing indexes on RLS policy columns
 
-Policies that reference `user_id`, `org_id`, or `auth.uid()` without indexes → seq scans on every row check.
+Policies that reference `user_id`, `org_id`, or `auth.uid()` without indexes → seq scans on every row check. Also wrap the call as `(select auth.uid())` so it is evaluated once per statement, not per row ([patterns/rls-policies.md](patterns/rls-policies.md)).
+
+### ❌ `CREATE TABLE` without `GRANT`
+
+Relying on Supabase's old auto-grants. New `public` tables no longer get them, so the table answers `42501` to PostgREST for every role, `service_role` included (it bypasses RLS, not grants).
+**Fix:** Explicit grants in the same migration as the table and its RLS ([patterns/migrations.md](patterns/migrations.md#table-creation-template)).
 
 ### ❌ Foreign keys without indexes on the referencing column
 
@@ -372,7 +399,7 @@ Short TTL + refresh pattern for user uploads; never infinite signed URLs for PII
 
 Fat ORM entities that embed SQL via nested loops — N+1 queries, wrong projections, app-layer aggregations that belong in SQL.
 
-**Fix:** SQL-first per use case (RPC, repository queries); flexible DTOs from projections — [taop-vol1-ch25-gregoire-hubert-interview.md](../references/book-summaries/taop-vol1-ch25-gregoire-hubert-interview.md), [patterns/rpc-atomic-operations.md](patterns/rpc-atomic-operations.md).
+**Fix:** SQL-first per use case (RPC, repository queries); flexible DTOs from projections — [taop-vol1-ch25-gregoire-hubert-interview.md](references/book-summaries/taop-vol1-ch25-gregoire-hubert-interview.md), [patterns/rpc-atomic-operations.md](patterns/rpc-atomic-operations.md).
 
 ### ❌ Unbounded lateral kNN inside full table scan (TAOP Ch 48)
 
